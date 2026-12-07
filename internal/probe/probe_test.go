@@ -17,6 +17,7 @@ func mustCfg(t *testing.T, s string) *config.Config {
 }
 
 func TestTargetsFromAllowedIPs(t *testing.T) {
+	t.Parallel()
 	c := mustCfg(t, `
 [Peer]
 PublicKey = k
@@ -30,6 +31,7 @@ AllowedIPs = 10.13.13.1/32, 10.0.30.0/24, 10.50.0.10/32, 0.0.0.0/0, fd00::1/128
 }
 
 func TestTargetsProbeHostOverride(t *testing.T) {
+	t.Parallel()
 	c := mustCfg(t, "[Peer]\nAllowedIPs = 10.13.13.1/32\n")
 	got := Targets(c, "9.9.9.9, 8.8.8.8")
 	if len(got) != 2 || got[0] != "9.9.9.9" || got[1] != "8.8.8.8" {
@@ -38,6 +40,7 @@ func TestTargetsProbeHostOverride(t *testing.T) {
 }
 
 func TestTargetsProbeHostOverrideKeepsHostname(t *testing.T) {
+	t.Parallel()
 	c := mustCfg(t, "[Peer]\nAllowedIPs = 10.13.13.1/32\n")
 	got := Targets(c, "vpn.example.com")
 	if len(got) != 1 || got[0] != "vpn.example.com" {
@@ -46,6 +49,7 @@ func TestTargetsProbeHostOverrideKeepsHostname(t *testing.T) {
 }
 
 func TestState(t *testing.T) {
+	t.Parallel()
 	s := NewState(3)
 	if s.Round(true) || s.Round(true) {
 		t.Fatal("triggered too early")

@@ -2,11 +2,13 @@ package recovery
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
 
 func TestBackoff(t *testing.T) {
+	t.Parallel()
 	base := 5 * time.Second
 	for _, c := range []struct {
 		n    int
@@ -25,11 +27,16 @@ type fakeCtrl struct {
 	hs                     time.Time
 	resolveN, reconnectN   int
 	resolveAt, reconnectAt int
+	resolveErr             error
+	reconnectErr           error
 }
 
 func (f *fakeCtrl) NewestHandshake() time.Time { return f.hs }
 func (f *fakeCtrl) Resolve() error {
 	f.resolveN++
+	if f.resolveErr != nil {
+		return f.resolveErr
+	}
 	if f.resolveAt > 0 && f.resolveN >= f.resolveAt {
 		f.hs = time.Now()
 	}
@@ -37,6 +44,9 @@ func (f *fakeCtrl) Resolve() error {
 }
 func (f *fakeCtrl) Reconnect() error {
 	f.reconnectN++
+	if f.reconnectErr != nil {
+		return f.reconnectErr
+	}
 	if f.reconnectAt > 0 && f.reconnectN >= f.reconnectAt {
 		f.hs = time.Now()
 	}
@@ -52,6 +62,7 @@ func opts() Options {
 }
 
 func TestRecoverViaResolve(t *testing.T) {
+	t.Parallel()
 	f := &fakeCtrl{resolveAt: 2}
 	if !Recover(context.Background(), f, opts()) {
 		t.Fatal("expected recovery via resolve")
@@ -62,6 +73,7 @@ func TestRecoverViaResolve(t *testing.T) {
 }
 
 func TestRecoverViaReconnect(t *testing.T) {
+	t.Parallel()
 	f := &fakeCtrl{reconnectAt: 2}
 	if !Recover(context.Background(), f, opts()) {
 		t.Fatal("expected recovery via reconnect")
@@ -72,6 +84,7 @@ func TestRecoverViaReconnect(t *testing.T) {
 }
 
 func TestRecoverExhausted(t *testing.T) {
+	t.Parallel()
 	f := &fakeCtrl{} // never recovers
 	if Recover(context.Background(), f, opts()) {
 		t.Fatal("expected failure")
@@ -79,6 +92,7 @@ func TestRecoverExhausted(t *testing.T) {
 }
 
 func TestRecoverCallbacks(t *testing.T) {
+	t.Parallel()
 	var resolveCount, reconnectCount int
 	f := &fakeCtrl{reconnectAt: 1}
 	o := opts()
@@ -96,6 +110,7 @@ func TestRecoverCallbacks(t *testing.T) {
 }
 
 func TestRecoverContextCancelled(t *testing.T) {
+	t.Parallel()
 	f := &fakeCtrl{} // never recovers
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -104,5 +119,54 @@ func TestRecoverContextCancelled(t *testing.T) {
 	}
 	if f.resolveN+f.reconnectN > 1 {
 		t.Errorf("attempts = %d, want <= 1 (abort almost immediately)", f.resolveN+f.reconnectN)
+	}
+}
+
+func TestRecoverWithResolveErrors(t *testing.T) {
+	t.Parallel()
+	f := &fakeCtrl{
+		resolveErr:  errors.New("dns fail"),
+		reconnectAt: 1,
+	}
+	var attemptErrors []error
+	o := opts()
+	o.OnAttempt = func(_ string, _ int, err error) {
+		attemptErrors = append(attemptErrors, err)
+	}
+	if !Recover(context.Background(), f, o) {
+		t.Fatal("expected recovery via reconnect after resolve errors")
+	}
+	if f.resolveN != o.ResolveRetries {
+		t.Errorf("resolveN = %d, want %d (all retries exhausted)", f.resolveN, o.ResolveRetries)
+	}
+	if f.reconnectN == 0 {
+		t.Error("reconnectN = 0, want > 0 (escalation)")
+	}
+	var hasError bool
+	for _, err := range attemptErrors {
+		if err != nil {
+			hasError = true
+			break
+		}
+	}
+	if !hasError {
+		t.Error("OnAttempt never received a non-nil error")
+	}
+}
+
+func TestRecoverAllErrors(t *testing.T) {
+	t.Parallel()
+	f := &fakeCtrl{
+		resolveErr:   errors.New("dns fail"),
+		reconnectErr: errors.New("interface down"),
+	}
+	if Recover(context.Background(), f, opts()) {
+		t.Fatal("expected failure when all actions error")
+	}
+	if f.resolveN != opts().ResolveRetries {
+		t.Errorf("resolveN = %d, want %d", f.resolveN, opts().ResolveRetries)
+	}
+	if f.reconnectN != opts().ReconnectRetries {
+		t.Errorf("reconnectN = %d, want %d", f.reconnectN, opts().ReconnectRetries)
 	}
 }

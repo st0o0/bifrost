@@ -6,6 +6,7 @@ import (
 )
 
 func TestHealthy(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if healthy(time.Time{}, now, time.Minute) {
 		t.Error("zero handshake should be unhealthy")

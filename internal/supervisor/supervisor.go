@@ -53,7 +53,7 @@ func Run(ctx context.Context, d Deps, s *config.Settings, targets []string) {
 	if d.Stats != nil {
 		opts.OnResolve = d.Stats.IncResolves
 		opts.OnReconnect = d.Stats.IncReconnects
-		ctrl = &timedCtrl{Controller: d.Ctrl, stats: d.Stats}
+		ctrl = &timedCtrl{Controller: d.Ctrl, stats: d.Stats, now: now}
 	}
 	recoverNow := func(reason string) {
 		slog.Warn("starting recovery", "reason", reason)
@@ -63,7 +63,7 @@ func Run(ctx context.Context, d Deps, s *config.Settings, targets []string) {
 		start := now()
 		ok := recovery.Recover(ctx, ctrl, opts)
 		if d.Stats != nil {
-			d.Stats.SetLastRecoveryDuration(time.Since(start).Seconds())
+			d.Stats.SetLastRecoveryDuration(now().Sub(start).Seconds())
 			d.Stats.SetRecoveryStart(0)
 			if ok {
 				d.Stats.SetTunnelUpSince(now().Unix())
@@ -141,11 +141,12 @@ func Run(ctx context.Context, d Deps, s *config.Settings, targets []string) {
 type timedCtrl struct {
 	recovery.Controller
 	stats *metrics.Stats
+	now   func() time.Time
 }
 
 func (t *timedCtrl) Resolve() error {
-	start := time.Now()
+	start := t.now()
 	err := t.Controller.Resolve()
-	t.stats.SetLastResolveDuration(time.Since(start).Seconds())
+	t.stats.SetLastResolveDuration(t.now().Sub(start).Seconds())
 	return err
 }

@@ -12,6 +12,7 @@ func env(m map[string]string) func(string) string {
 }
 
 func TestLoadSettingsDefaults(t *testing.T) {
+	t.Parallel()
 	s, err := LoadSettings(env(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -37,6 +38,7 @@ func TestLoadSettingsDefaults(t *testing.T) {
 }
 
 func TestLoadSettingsOverrideAndBool(t *testing.T) {
+	t.Parallel()
 	s, err := LoadSettings(env(map[string]string{
 		"BIFROST_PROBE": "on", "BIFROST_RESOLVE": "off", "BIFROST_STALE_AFTER": "60",
 	}))
@@ -49,6 +51,7 @@ func TestLoadSettingsOverrideAndBool(t *testing.T) {
 }
 
 func TestLoadSettingsMetrics(t *testing.T) {
+	t.Parallel()
 	s, err := LoadSettings(env(map[string]string{
 		"BIFROST_METRICS": "on", "BIFROST_METRICS_ADDR": "127.0.0.1:2112",
 	}))
@@ -64,6 +67,7 @@ func TestLoadSettingsMetrics(t *testing.T) {
 }
 
 func TestLoadSettingsValidation(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"BIFROST_CHECK_INTERVAL":  "0",     // below floor 1
 		"BIFROST_PROBE_INTERVAL":  "0",     // below floor 1
@@ -78,6 +82,7 @@ func TestLoadSettingsValidation(t *testing.T) {
 }
 
 func TestLoadSettingsLogLevel(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		val  string
 		want slog.Level
@@ -98,6 +103,7 @@ func TestLoadSettingsLogLevel(t *testing.T) {
 }
 
 func TestLoadSettingsLogLevelInvalid(t *testing.T) {
+	t.Parallel()
 	_, err := LoadSettings(env(map[string]string{"BIFROST_LOG_LEVEL": "verbose"}))
 	if err == nil {
 		t.Error("expected error for invalid log level")
@@ -105,6 +111,7 @@ func TestLoadSettingsLogLevelInvalid(t *testing.T) {
 }
 
 func TestLoadSettingsLogFormat(t *testing.T) {
+	t.Parallel()
 	for _, val := range []string{"json", "text", "JSON", "TEXT"} {
 		s, err := LoadSettings(env(map[string]string{"BIFROST_LOG_FORMAT": val}))
 		if err != nil {
@@ -118,6 +125,7 @@ func TestLoadSettingsLogFormat(t *testing.T) {
 }
 
 func TestLoadSettingsLogFormatInvalid(t *testing.T) {
+	t.Parallel()
 	_, err := LoadSettings(env(map[string]string{"BIFROST_LOG_FORMAT": "xml"}))
 	if err == nil {
 		t.Error("expected error for invalid log format")

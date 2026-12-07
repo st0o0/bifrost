@@ -16,6 +16,7 @@ func writeStat(t *testing.T, dir, name, value string) {
 }
 
 func TestReadIfaceStats(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	statsDir := filepath.Join(base, "wg0", "statistics")
 	if err := os.MkdirAll(statsDir, 0755); err != nil {
@@ -52,6 +53,7 @@ func TestReadIfaceStats(t *testing.T) {
 }
 
 func TestReadIfaceStatsMissing(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 
 	_, err := readIfaceStatsFrom(base, "noexist")
@@ -61,6 +63,7 @@ func TestReadIfaceStatsMissing(t *testing.T) {
 }
 
 func TestReadIfaceStatsPartial(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	statsDir := filepath.Join(base, "wg0", "statistics")
 	if err := os.MkdirAll(statsDir, 0755); err != nil {

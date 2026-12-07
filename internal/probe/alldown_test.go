@@ -10,6 +10,7 @@ type fakePinger map[string]bool // target -> up
 func (f fakePinger) Up(t string, _ time.Duration) bool { return f[t] }
 
 func TestAllDown(t *testing.T) {
+	t.Parallel()
 	r := AllDown([]string{"a", "b"}, time.Second, fakePinger{"a": true})
 	if r.Down {
 		t.Error("one up => not all down")
@@ -45,6 +46,7 @@ func (f fakeRTTPinger) Ping(target string, _ time.Duration) (bool, time.Duration
 }
 
 func TestAllDownWithRTT(t *testing.T) {
+	t.Parallel()
 	p := fakeRTTPinger{results: map[string]struct {
 		up  bool
 		rtt time.Duration
@@ -63,6 +65,7 @@ func TestAllDownWithRTT(t *testing.T) {
 }
 
 func TestAllDownAllFail(t *testing.T) {
+	t.Parallel()
 	p := fakeRTTPinger{results: map[string]struct {
 		up  bool
 		rtt time.Duration

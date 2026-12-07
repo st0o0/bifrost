@@ -9,6 +9,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
+    -trimpath \
     -ldflags="-s -w -X main.version=${VERSION}" \
     -o /bifrost ./cmd/bifrost
 

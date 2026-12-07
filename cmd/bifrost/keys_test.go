@@ -8,6 +8,7 @@ import (
 )
 
 func TestGenAndPubKey(t *testing.T) {
+	t.Parallel()
 	var priv strings.Builder
 	if handled, code := runCmd("genkey", nil, &priv); !handled || code != 0 {
 		t.Fatalf("genkey: handled=%v code=%d", handled, code)
@@ -29,12 +30,14 @@ func TestGenAndPubKey(t *testing.T) {
 }
 
 func TestPubKeyRejectsGarbage(t *testing.T) {
+	t.Parallel()
 	if _, code := runCmd("pubkey", strings.NewReader("not a key"), &strings.Builder{}); code != 1 {
 		t.Errorf("expected exit 1, got %d", code)
 	}
 }
 
 func TestUnknownCmdNotHandled(t *testing.T) {
+	t.Parallel()
 	if handled, _ := runCmd("frobnicate", nil, &strings.Builder{}); handled {
 		t.Error("unknown command reported as handled")
 	}

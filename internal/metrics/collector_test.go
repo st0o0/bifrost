@@ -18,6 +18,7 @@ func fakeKey(s string) wgtypes.Key {
 }
 
 func TestCollectorEmitsAllMetrics(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := fakeKey("testpeer1234567890123456789012")
 
@@ -92,6 +93,7 @@ func TestCollectorEmitsAllMetrics(t *testing.T) {
 }
 
 func TestCollectorTunnelUpWhenFresh(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := fakeKey("testpeer1234567890123456789012")
 
@@ -121,6 +123,7 @@ bifrost_tunnel_up 1
 }
 
 func TestCollectorTunnelDownWhenStale(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := fakeKey("testpeer1234567890123456789012")
 
@@ -150,6 +153,7 @@ bifrost_tunnel_up 0
 }
 
 func TestCollectorProbeRTTOmittedWhenDisabled(t *testing.T) {
+	t.Parallel()
 	c := NewCollector(CollectorOpts{
 		Stats:      &Stats{},
 		Device:     func() (*wgtypes.Device, error) { return &wgtypes.Device{}, nil },
@@ -173,6 +177,7 @@ func TestCollectorProbeRTTOmittedWhenDisabled(t *testing.T) {
 }
 
 func TestCollectorPeerLabelIsIndex(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key0 := fakeKey("peer0___________________________")
 	key1 := fakeKey("peer1___________________________")
@@ -203,6 +208,7 @@ bifrost_peer_receive_bytes_total{peer="1"} 200
 }
 
 func TestCollectorDeviceInfo(t *testing.T) {
+	t.Parallel()
 	c := NewCollector(CollectorOpts{
 		Stats:      &Stats{},
 		Device:     func() (*wgtypes.Device, error) { return &wgtypes.Device{}, nil },
@@ -222,6 +228,7 @@ bifrost_device_info{type="kernel"} 1
 }
 
 func TestCollectorDeviceInfoUserspace(t *testing.T) {
+	t.Parallel()
 	c := NewCollector(CollectorOpts{
 		Stats:      &Stats{},
 		Device:     func() (*wgtypes.Device, error) { return &wgtypes.Device{}, nil },
@@ -241,6 +248,7 @@ bifrost_device_info{type="userspace"} 1
 }
 
 func TestCollectorPeerEndpointInfo(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := fakeKey("testpeer1234567890123456789012")
 
@@ -269,6 +277,7 @@ bifrost_peer_endpoint_info{endpoint="203.0.113.1:51820",peer="0"} 1
 }
 
 func TestCollectorPeerEndpointInfoOmittedWhenNil(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := fakeKey("testpeer1234567890123456789012")
 
@@ -297,6 +306,7 @@ func TestCollectorPeerEndpointInfoOmittedWhenNil(t *testing.T) {
 }
 
 func TestCollectorAllowedIPsCount(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	key := fakeKey("testpeer1234567890123456789012")
 
@@ -329,6 +339,7 @@ bifrost_peer_allowed_ips_count{peer="0"} 3
 }
 
 func TestCollectorRecoveryMetrics(t *testing.T) {
+	t.Parallel()
 	stats := &Stats{}
 	stats.SetLastRecoveryDuration(45.5)
 	stats.SetRecoveryStart(1000000)
@@ -370,6 +381,7 @@ bifrost_resolve_duration_seconds 0.25
 }
 
 func TestCollectorRecoveryNotInProgress(t *testing.T) {
+	t.Parallel()
 	c := NewCollector(CollectorOpts{
 		Stats:      &Stats{},
 		Device:     func() (*wgtypes.Device, error) { return &wgtypes.Device{}, nil },
@@ -388,6 +400,7 @@ bifrost_recovery_in_progress 0
 }
 
 func TestCollectorTunnelUpSince(t *testing.T) {
+	t.Parallel()
 	stats := &Stats{}
 	stats.SetTunnelUpSince(1720000000)
 
@@ -409,6 +422,7 @@ bifrost_tunnel_up_since_seconds 1.72e+09
 }
 
 func TestCollectorTunnelUpSinceZero(t *testing.T) {
+	t.Parallel()
 	c := NewCollector(CollectorOpts{
 		Stats:      &Stats{},
 		Device:     func() (*wgtypes.Device, error) { return &wgtypes.Device{}, nil },
@@ -427,6 +441,7 @@ bifrost_tunnel_up_since_seconds 0
 }
 
 func TestCollectorIfaceStats(t *testing.T) {
+	t.Parallel()
 	fakeIfaceStats := func(string) (IfaceStats, error) {
 		return IfaceStats{
 			RxBytes:   2097152,
@@ -489,6 +504,7 @@ bifrost_interface_tx_bytes_total 1.048576e+06
 }
 
 func TestCollectorIfaceStatsOmittedOnError(t *testing.T) {
+	t.Parallel()
 	fakeIfaceStats := func(string) (IfaceStats, error) {
 		return IfaceStats{}, &net.OpError{Op: "read", Err: net.ErrClosed}
 	}
@@ -516,6 +532,7 @@ func TestCollectorIfaceStatsOmittedOnError(t *testing.T) {
 }
 
 func TestCollectorIfaceStatsOmittedWhenNoInterface(t *testing.T) {
+	t.Parallel()
 	c := NewCollector(CollectorOpts{
 		Stats:      &Stats{},
 		Device:     func() (*wgtypes.Device, error) { return &wgtypes.Device{}, nil },

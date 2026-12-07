@@ -6,6 +6,7 @@ import (
 )
 
 func TestStatsIncrements(t *testing.T) {
+	t.Parallel()
 	var s Stats
 	s.IncReconnects()
 	s.IncReconnects()
@@ -26,6 +27,7 @@ func TestStatsIncrements(t *testing.T) {
 }
 
 func TestStatsProbeRTT(t *testing.T) {
+	t.Parallel()
 	var s Stats
 	if got := s.ProbeRTT(); got != 0 {
 		t.Errorf("initial ProbeRTT() = %f, want 0", got)
@@ -37,6 +39,7 @@ func TestStatsProbeRTT(t *testing.T) {
 }
 
 func TestStatsConcurrent(t *testing.T) {
+	t.Parallel()
 	var s Stats
 	var wg sync.WaitGroup
 	for i := 0; i < 100; i++ {
@@ -58,6 +61,7 @@ func TestStatsConcurrent(t *testing.T) {
 }
 
 func TestStatsRecovery(t *testing.T) {
+	t.Parallel()
 	var s Stats
 
 	if got := s.RecoveryStart(); got != 0 {
@@ -93,6 +97,7 @@ func TestStatsRecovery(t *testing.T) {
 }
 
 func TestStatsResolveDuration(t *testing.T) {
+	t.Parallel()
 	var s Stats
 
 	if got := s.LastResolveDuration(); got != 0 {
@@ -105,6 +110,7 @@ func TestStatsResolveDuration(t *testing.T) {
 }
 
 func TestStatsTunnelUpSince(t *testing.T) {
+	t.Parallel()
 	var s Stats
 
 	if got := s.TunnelUpSince(); got != 0 {

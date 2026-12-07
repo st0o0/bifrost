@@ -6,6 +6,7 @@ import (
 )
 
 func TestParseConfig(t *testing.T) {
+	t.Parallel()
 	const in = `
 [Interface]
 PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -44,6 +45,7 @@ PersistentKeepalive = 25
 }
 
 func TestLoadConfigFromEnv(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{
 		"BIFROST_PRIVATE_KEY":       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		"BIFROST_ADDRESS":           "10.13.13.2/32",
@@ -101,6 +103,7 @@ func TestLoadConfigFromEnv(t *testing.T) {
 }
 
 func TestLoadConfigNoEnv(t *testing.T) {
+	t.Parallel()
 	getenv := func(string) string { return "" }
 	cfg, ok, err := LoadConfig(getenv)
 	if err != nil {
@@ -115,6 +118,7 @@ func TestLoadConfigNoEnv(t *testing.T) {
 }
 
 func TestLoadConfigMinimal(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{
 		"BIFROST_PRIVATE_KEY":     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		"BIFROST_PEER_PUBLIC_KEY": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
@@ -137,6 +141,7 @@ func TestLoadConfigMinimal(t *testing.T) {
 }
 
 func TestLoadConfigBadEndpoint(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{
 		"BIFROST_PRIVATE_KEY":   "k",
 		"BIFROST_PEER_ENDPOINT": "not-a-valid-endpoint",
@@ -150,6 +155,7 @@ func TestLoadConfigBadEndpoint(t *testing.T) {
 }
 
 func TestLoadConfigBadAddress(t *testing.T) {
+	t.Parallel()
 	env := map[string]string{
 		"BIFROST_PRIVATE_KEY": "k",
 		"BIFROST_ADDRESS":     "not-cidr",
@@ -163,12 +169,14 @@ func TestLoadConfigBadAddress(t *testing.T) {
 }
 
 func TestParseConfigError(t *testing.T) {
+	t.Parallel()
 	if _, err := ParseConfig(strings.NewReader("PrivateKey = x\n")); err == nil {
 		t.Error("expected error for setting outside a section")
 	}
 }
 
 func TestValidateMissingPrivateKey(t *testing.T) {
+	t.Parallel()
 	cfg := &Config{
 		Peers: []Peer{{PublicKey: "k"}},
 	}
@@ -178,6 +186,7 @@ func TestValidateMissingPrivateKey(t *testing.T) {
 }
 
 func TestValidateMissingPeerPublicKey(t *testing.T) {
+	t.Parallel()
 	cfg := &Config{
 		PrivateKey: "k",
 		Peers:      []Peer{{}},
@@ -188,6 +197,7 @@ func TestValidateMissingPeerPublicKey(t *testing.T) {
 }
 
 func TestValidateComplete(t *testing.T) {
+	t.Parallel()
 	cfg := &Config{
 		PrivateKey: "k",
 		Peers:      []Peer{{PublicKey: "pk"}},

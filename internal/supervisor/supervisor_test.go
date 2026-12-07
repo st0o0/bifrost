@@ -2,11 +2,13 @@ package supervisor
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/st0o0/bifrost/internal/config"
+	"github.com/st0o0/bifrost/internal/metrics"
 )
 
 // fakeCtrl is a recovery.Controller test double. Resolve/Reconnect record how
@@ -16,11 +18,15 @@ import (
 // blocking) on every Resolve/Reconnect call so tests can synchronize without
 // sleeping.
 type fakeCtrl struct {
-	mu         sync.Mutex
-	hs         time.Time
-	resolveN   int
-	reconnectN int
-	notify     chan struct{}
+	mu           sync.Mutex
+	hs           time.Time
+	resolveN     int
+	reconnectN   int
+	resolveErr   error
+	reconnectErr error
+	resolveFn    func() error
+	reconnectFn  func() error
+	notify       chan struct{}
 }
 
 func newFakeCtrl(hs time.Time) *fakeCtrl {
@@ -34,21 +40,33 @@ func (f *fakeCtrl) NewestHandshake() time.Time {
 }
 
 func (f *fakeCtrl) Resolve() error {
+	if f.resolveFn != nil {
+		return f.resolveFn()
+	}
 	f.mu.Lock()
 	f.resolveN++
-	f.hs = time.Now()
+	err := f.resolveErr
+	if err == nil {
+		f.hs = time.Now()
+	}
 	f.mu.Unlock()
 	f.ping()
-	return nil
+	return err
 }
 
 func (f *fakeCtrl) Reconnect() error {
+	if f.reconnectFn != nil {
+		return f.reconnectFn()
+	}
 	f.mu.Lock()
 	f.reconnectN++
-	f.hs = time.Now()
+	err := f.reconnectErr
+	if err == nil {
+		f.hs = time.Now()
+	}
 	f.mu.Unlock()
 	f.ping()
-	return nil
+	return err
 }
 
 func (f *fakeCtrl) ping() {
@@ -86,9 +104,16 @@ func assertNoRecovery(t *testing.T, f *fakeCtrl) {
 }
 
 // fakePinger reports every target as up or down according to a fixed value.
-type fakePinger struct{ up bool }
+type fakePinger struct {
+	up  bool
+	rtt time.Duration
+}
 
 func (p fakePinger) Up(string, time.Duration) bool { return p.up }
+
+func (p fakePinger) Ping(_ string, _ time.Duration) (bool, time.Duration) {
+	return p.up, p.rtt
+}
 
 func fastOpts() (resolveRetries, reconnectRetries int, resolveBackoff, reconnectBackoff time.Duration) {
 	return 1, 1, 0, 0
@@ -137,6 +162,7 @@ func waitDone(t *testing.T, done <-chan struct{}) {
 // TestProbeTriggersRecovery drives PROBE_FAILS consecutive down rounds via
 // the probe ticker and asserts recovery ran.
 func TestProbeTriggersRecovery(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	s.Probe = true
 	s.ProbeFails = 3
@@ -176,6 +202,7 @@ func TestProbeTriggersRecovery(t *testing.T) {
 // TestStaleHandshakeTriggersRecovery has the probe off entirely; a check
 // tick with a handshake older than StaleAfter must trigger recovery.
 func TestStaleHandshakeTriggersRecovery(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	s.Probe = false // probe trigger fully disabled
 	s.StaleAfter = time.Minute
@@ -209,6 +236,7 @@ func TestStaleHandshakeTriggersRecovery(t *testing.T) {
 // TestStartupGuardBlocksProbe ensures a zero NewestHandshake (no handshake
 // yet observed) suppresses the probe trigger, even across many down rounds.
 func TestStartupGuardBlocksProbe(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	s.Probe = true
 	s.ProbeFails = 2
@@ -246,6 +274,7 @@ func TestStartupGuardBlocksProbe(t *testing.T) {
 // TestEmptyTargetsDisablesProbe ensures that with Probe on but no targets,
 // the probe ticker is never wired up (nothing reads from d.ProbeTicks).
 func TestEmptyTargetsDisablesProbe(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	s.Probe = true
 	s.ProbeFails = 1
@@ -282,6 +311,7 @@ func TestEmptyTargetsDisablesProbe(t *testing.T) {
 // must still trigger recovery; the loop must not go permanently dormant
 // just because NewestHandshake() is momentarily zero.
 func TestReconnectDoesNotGoDormant(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	s.Probe = false
 	s.StaleAfter = time.Minute
@@ -322,6 +352,7 @@ func TestReconnectDoesNotGoDormant(t *testing.T) {
 // zero (e.g. right after a reconnect) does not suppress the probe trigger:
 // the probe must still recover on consecutive down rounds.
 func TestProbeReArmsAfterTransientZeroHandshake(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	s.Probe = true
 	s.ProbeFails = 2
@@ -368,6 +399,7 @@ func TestProbeReArmsAfterTransientZeroHandshake(t *testing.T) {
 // TestCtxCancelStopsLoop verifies Run returns promptly once ctx is cancelled,
 // with no ticks delivered at all.
 func TestCtxCancelStopsLoop(t *testing.T) {
+	t.Parallel()
 	s := baseSettings()
 	ctrl := newFakeCtrl(time.Now())
 	ctx, cancel := context.WithCancel(context.Background())
@@ -377,6 +409,169 @@ func TestCtxCancelStopsLoop(t *testing.T) {
 		CheckTicks: make(chan time.Time),
 	}
 	done := runInBackground(ctx, d, s, nil)
+	cancel()
+	waitDone(t, done)
+}
+
+// TestRecoveryUpdatesMetrics injects a real *metrics.Stats and verifies that
+// a stale-handshake recovery episode updates all relevant metrics via the
+// timedCtrl wrapper and recoverNow function.
+func TestRecoveryUpdatesMetrics(t *testing.T) {
+	t.Parallel()
+	s := baseSettings()
+	s.Probe = false
+	s.StaleAfter = time.Minute
+
+	clockTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	var mu sync.Mutex
+	now := func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return clockTime
+	}
+	advance := func(d time.Duration) {
+		mu.Lock()
+		clockTime = clockTime.Add(d)
+		mu.Unlock()
+	}
+
+	// Use a custom fakeCtrl that advances the fake clock on resolve so
+	// timedCtrl measures a non-zero duration.
+	ctrl := newFakeCtrl(clockTime.Add(-time.Hour))
+	ctrl.resolveFn = func() error {
+		advance(250 * time.Millisecond)
+		ctrl.mu.Lock()
+		ctrl.resolveN++
+		ctrl.hs = time.Now()
+		ctrl.mu.Unlock()
+		ctrl.ping()
+		return nil
+	}
+	checkTicks := make(chan time.Time)
+	stats := &metrics.Stats{}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d := Deps{
+		Ctrl:       ctrl,
+		Pinger:     fakePinger{up: true},
+		Stats:      stats,
+		Now:        now,
+		CheckTicks: checkTicks,
+	}
+	done := runInBackground(ctx, d, s, nil)
+
+	advance(5 * time.Second)
+	checkTicks <- time.Now()
+	awaitRecovery(t, ctrl)
+
+	// Allow the supervisor goroutine to finish updating metrics.
+	time.Sleep(50 * time.Millisecond)
+
+	if stats.Resolves() == 0 {
+		t.Error("Resolves() = 0, want > 0 (OnResolve callback)")
+	}
+	if stats.LastRecoveryDuration() == 0 {
+		t.Error("LastRecoveryDuration() = 0, want > 0")
+	}
+	if stats.LastResolveDuration() == 0 {
+		t.Error("LastResolveDuration() = 0, want > 0")
+	}
+	if stats.TunnelUpSince() == 0 {
+		t.Error("TunnelUpSince() = 0, want > 0")
+	}
+	if stats.RecoveryInProgress() {
+		t.Error("RecoveryInProgress() = true after recovery completed")
+	}
+
+	cancel()
+	waitDone(t, done)
+}
+
+// TestProbeRecordsRTT verifies that probe results with a non-zero BestRTT
+// are recorded into Stats.
+func TestProbeRecordsRTT(t *testing.T) {
+	t.Parallel()
+	s := baseSettings()
+	s.Probe = true
+	s.ProbeFails = 3
+	targets := []string{"10.0.0.1"}
+
+	ctrl := newFakeCtrl(time.Now().Add(-time.Hour))
+	probeTicks := make(chan time.Time)
+	checkTicks := make(chan time.Time)
+	stats := &metrics.Stats{}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d := Deps{
+		Ctrl:       ctrl,
+		Pinger:     fakePinger{up: true, rtt: 5 * time.Millisecond},
+		Stats:      stats,
+		ProbeTicks: probeTicks,
+		CheckTicks: checkTicks,
+	}
+	done := runInBackground(ctx, d, s, targets)
+
+	probeTicks <- time.Now()
+	// Allow the supervisor goroutine to process the tick.
+	time.Sleep(50 * time.Millisecond)
+
+	if stats.ProbeRTT() == 0 {
+		t.Error("ProbeRTT() = 0, want > 0 after probe with RTT")
+	}
+
+	cancel()
+	waitDone(t, done)
+}
+
+// TestSupervisorRecoveryWithCtrlErrors verifies that recovery still runs
+// (and the supervisor continues operating) when Resolve/Reconnect return
+// errors, as long as the handshake eventually refreshes.
+func TestSupervisorRecoveryWithCtrlErrors(t *testing.T) {
+	t.Parallel()
+	s := baseSettings()
+	s.Probe = false
+	s.StaleAfter = time.Minute
+
+	fixedNow := time.Now()
+	ctrl := newFakeCtrl(fixedNow.Add(-time.Hour))
+	ctrl.resolveErr = errors.New("dns fail")
+	checkTicks := make(chan time.Time)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d := Deps{
+		Ctrl:       ctrl,
+		Pinger:     fakePinger{up: true},
+		Now:        func() time.Time { return fixedNow },
+		CheckTicks: checkTicks,
+	}
+	done := runInBackground(ctx, d, s, nil)
+
+	checkTicks <- time.Now()
+
+	// Recovery: 1 resolve attempt (fails) + 1 reconnect attempt (succeeds).
+	// Wait for both pings.
+	for i := 0; i < 2; i++ {
+		select {
+		case <-ctrl.notify:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for recovery calls")
+		}
+	}
+
+	// Allow recovery to fully complete.
+	time.Sleep(50 * time.Millisecond)
+
+	resolveN, reconnectN := ctrl.counts()
+	if resolveN == 0 {
+		t.Error("resolveN = 0, want > 0")
+	}
+	if reconnectN == 0 {
+		t.Error("reconnectN = 0, want > 0 (escalation after resolve failures)")
+	}
+
 	cancel()
 	waitDone(t, done)
 }
