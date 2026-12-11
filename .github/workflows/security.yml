@@ -32,8 +32,10 @@ jobs:
       contents: read
       security-events: write
 
+  # Runs on every non-PR event so a merged fix rescans the image on main and
+  # GitHub closes the resolved trivy-image alerts without waiting for the weekly run.
   image:
-    if: github.event_name == 'schedule'
+    if: github.event_name != 'pull_request'
     uses: st0o0/github-workflows/.github/workflows/security.yml@82c5591754279f557bc9cdb27bc8a0736d8431f1 # v1.2.0
     permissions:
       contents: read
