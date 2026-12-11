@@ -42,7 +42,7 @@ Linux-only packages (`internal/wg`, `cmd/bifrost`) are build-tagged `linux`. Log
 
 ## Deployment
 
-Single static binary in a ~7.5 MB scratch image for linux/amd64 and linux/arm64. Published as `ghcr.io/st0o0/bifrost`. Deployed in homelab-infra as the VPN gateway for dependent containers via `network_mode: service:bifrost`.
+Single static binary in a ~7.5 MB scratch image for linux/amd64 and linux/arm64. Runs as root because it needs NET_ADMIN (justified in `.trivyignore`); the README documents the hardened compose options. Published as `ghcr.io/st0o0/bifrost`. Deployed in homelab-infra as the VPN gateway for dependent containers via `network_mode: service:bifrost`.
 
 ## Security-sensitive areas
 

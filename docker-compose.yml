@@ -8,6 +8,11 @@ services:
     devices:
       # Only needed if the kernel WireGuard module is unavailable (userspace fallback)
       - /dev/net/tun:/dev/net/tun
+    # Optional hardening, see README "Privileges and hardening":
+    # cap_drop: [ALL]            # then also list NET_ADMIN above; config must be root-owned
+    # security_opt: [no-new-privileges:true]
+    # read_only: true
+    # tmpfs: [/var/run/wireguard]
     env_file: .env
     volumes:
       - ./wg/wg0.conf:/etc/wireguard/wg0.conf:ro

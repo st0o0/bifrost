@@ -1,4 +1,11 @@
 # DS-0002: "Image user should not be root"
-# bifrost requires root/CAP_NET_ADMIN for netlink interface creation,
-# WireGuard tunnel management, and privileged ICMP pings.
+#
+# bifrost manages a WireGuard interface through netlink and needs CAP_NET_ADMIN
+# (plus CAP_NET_RAW for the ICMP probe). Docker cannot hand capabilities to a
+# non-root user; the only route is file capabilities on the binary, which break
+# under no-new-privileges and force the operator to re-own the config file.
+# The image therefore runs as root and the README documents how to strip every
+# other privilege (cap_drop ALL, no-new-privileges, read-only filesystem).
+# Rule: an ignore entry is only acceptable for an image that needs a kernel
+# capability or a device, with the reason stated here.
 AVD-DS-0002

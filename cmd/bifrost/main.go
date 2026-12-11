@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"golang.org/x/sys/unix"
 
 	"github.com/st0o0/bifrost/internal/config"
 	"github.com/st0o0/bifrost/internal/metrics"
@@ -47,6 +50,10 @@ func main() {
 	if !fromEnv {
 		confPath := "/etc/wireguard/" + s.Interface + ".conf"
 		f, err := os.Open(confPath)
+		if errors.Is(err, fs.ErrPermission) {
+			slog.Error("config not readable: with cap_drop ALL the file must be owned by root or readable by others", "path", confPath)
+			os.Exit(1)
+		}
 		if err != nil {
 			slog.Error("config not found", "path", confPath)
 			os.Exit(1)
@@ -65,6 +72,11 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+
+	if !hasCapability(unix.CAP_NET_ADMIN) {
+		slog.Error("missing NET_ADMIN capability: add cap_add: [NET_ADMIN] to the container")
+		os.Exit(1)
+	}
 
 	tun, err := wg.Bring(cfg, s.Interface)
 	if err != nil {

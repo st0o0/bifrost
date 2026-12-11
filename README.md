@@ -328,6 +328,27 @@ else
 fi
 ```
 
+## Privileges and hardening
+
+bifrost configures a WireGuard interface, which needs the `NET_ADMIN` capability.
+Docker cannot give capabilities to a non-root user, so the image runs as root,
+like other WireGuard images. The quick-start example works as is.
+
+To remove everything bifrost does not need, add this to the service:
+
+```yaml
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]            # add NET_RAW if BIFROST_PROBE=on
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/var/run/wireguard]     # only used by the userspace fallback
+```
+
+With `cap_drop: [ALL]` root inside the container can no longer read files that
+belong to other users. The config must then be owned by root or readable by
+others: `sudo chown root wg/wg0.conf` (mode `600` stays). Without `cap_drop`
+nothing about the file has to change.
+
 ## Image
 
 - Registry: `ghcr.io/st0o0/bifrost`
@@ -338,6 +359,9 @@ fi
 
 - **`config not found at /etc/wireguard/wg0.conf`**: the config isn't mounted at
   the path implied by `BIFROST_INTERFACE`. Mount it read-only there.
+- **`config not readable`**: only with `cap_drop: [ALL]`; make the file owned by
+  root (see [Privileges and hardening](#privileges-and-hardening)).
+- **`missing NET_ADMIN capability`**: `cap_add: [NET_ADMIN]` is missing.
 - **Container is `unhealthy`**: no recent handshake. Check `docker logs bifrost`
   for the data path and recovery attempts; verify the server is reachable and
   (for DDNS) that the hostname resolves.
