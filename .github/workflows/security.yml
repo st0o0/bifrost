@@ -15,7 +15,7 @@ on:
       - 'go.sum'
       - '.trivyignore'
   schedule:
-    - cron: '0 6 * * 1'
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -32,8 +32,9 @@ jobs:
       contents: read
       security-events: write
 
-  # Runs on every non-PR event so a merged fix rescans the image on main and
-  # GitHub closes the resolved trivy-image alerts without waiting for the weekly run.
+  # Rescans the image on pushes to main that touch the paths above and once a day,
+  # so GitHub closes resolved trivy-image alerts without manual work. The daily run
+  # covers fixes that arrive upstream (base image, OS packages) without a commit.
   image:
     if: github.event_name != 'pull_request'
     uses: st0o0/github-workflows/.github/workflows/security.yml@82c5591754279f557bc9cdb27bc8a0736d8431f1 # v1.2.0
