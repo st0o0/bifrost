@@ -77,6 +77,12 @@ func main() {
 		slog.Error("missing NET_ADMIN capability: add cap_add: [NET_ADMIN] to the container")
 		os.Exit(1)
 	}
+	// Without NET_RAW every probe fails, which would look like a dead tunnel and
+	// trigger recovery over and over.
+	if s.Probe && !hasCapability(unix.CAP_NET_RAW) {
+		slog.Error("BIFROST_PROBE=on needs the NET_RAW capability: add cap_add: [NET_RAW] to the container or set BIFROST_PROBE=off")
+		os.Exit(1)
+	}
 
 	tun, err := wg.Bring(cfg, s.Interface)
 	if err != nil {

@@ -188,8 +188,9 @@ fires first (probe or handshake age) starts recovery.
 | `BIFROST_PROBE_HOST` | *(AllowedIPs)* | Explicit target(s); default derives `/32`+`/128` hosts from AllowedIPs |
 
 The probe sends raw ICMP echo requests natively (no `ping` binary), which
-requires the `NET_RAW` capability. Add `cap_add: [NET_RAW]` alongside
-`NET_ADMIN` whenever `BIFROST_PROBE=on`; it is not needed otherwise.
+requires the `NET_RAW` capability. Docker grants it by default, so you only have
+to add `cap_add: [NET_RAW]` when you use `cap_drop: [ALL]`. If it is missing while
+`BIFROST_PROBE=on`, bifrost stops at startup and says so.
 
 Targets are pinged **inside** the tunnel; a round counts as down only when
 **every** target fails, so a single offline host never triggers recovery, only
@@ -331,8 +332,9 @@ fi
 ## Privileges and hardening
 
 bifrost configures a WireGuard interface, which needs the `NET_ADMIN` capability.
-Docker cannot give capabilities to a non-root user, so the image runs as root,
-like other WireGuard images. The quick-start example works as is.
+A non-root user only gets it through file capabilities on the binary and a
+config file re-owned for that user, so the image runs as root, like other
+WireGuard images. The quick-start example works as is.
 
 To remove everything bifrost does not need, add this to the service:
 
@@ -362,6 +364,8 @@ nothing about the file has to change.
 - **`config not readable`**: only with `cap_drop: [ALL]`; make the file owned by
   root (see [Privileges and hardening](#privileges-and-hardening)).
 - **`missing NET_ADMIN capability`**: `cap_add: [NET_ADMIN]` is missing.
+- **`BIFROST_PROBE=on needs the NET_RAW capability`**: you use `cap_drop: [ALL]`
+  with the probe enabled; add `NET_RAW` to `cap_add`.
 - **Container is `unhealthy`**: no recent handshake. Check `docker logs bifrost`
   for the data path and recovery attempts; verify the server is reachable and
   (for DDNS) that the hostname resolves.
