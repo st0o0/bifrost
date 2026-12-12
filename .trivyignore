@@ -5,8 +5,7 @@
 # file capabilities on the binary, which adds in-process capability code and
 # makes every operator re-own the config file, for a process that holds
 # NET_ADMIN either way.
-# The image therefore runs as root and the README documents how to strip every
-# other privilege (cap_drop ALL, no-new-privileges, read-only filesystem).
+# The image therefore runs as root.
 # Rule: an ignore entry is only acceptable for an image that needs a kernel
 # capability or a device, with the reason stated here.
 AVD-DS-0002
