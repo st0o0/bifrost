@@ -188,8 +188,9 @@ fires first (probe or handshake age) starts recovery.
 | `BIFROST_PROBE_HOST` | *(AllowedIPs)* | Explicit target(s); default derives `/32`+`/128` hosts from AllowedIPs |
 
 The probe sends raw ICMP echo requests natively (no `ping` binary), which
-requires the `NET_RAW` capability. Add `cap_add: [NET_RAW]` alongside
-`NET_ADMIN` whenever `BIFROST_PROBE=on`; it is not needed otherwise.
+requires the `NET_RAW` capability. Docker grants it by default, so you only have
+to add `cap_add: [NET_RAW]` when you use `cap_drop: [ALL]`. If it is missing while
+`BIFROST_PROBE=on`, bifrost stops at startup and says so.
 
 Targets are pinged **inside** the tunnel; a round counts as down only when
 **every** target fails, so a single offline host never triggers recovery, only
@@ -311,8 +312,9 @@ include).
 
 **When do I need `NET_RAW`?** Only when the liveness probe is enabled
 (`BIFROST_PROBE=on`); bifrost sends raw ICMP echo requests natively to check
-tunnel reachability. Leave it off if you don't use the probe; recovery still
-works off handshake age alone.
+tunnel reachability. Docker grants `NET_RAW` by default, so it only has to be
+added when you drop all capabilities. Recovery works off handshake age alone
+when the probe is off.
 
 **When do I need `SYS_MODULE` + `/lib/modules`?** Only for images that (re)load
 the kernel module themselves (linuxserver, wg-easy). bifrost never does; it uses
@@ -338,6 +340,12 @@ fi
 
 - **`config not found at /etc/wireguard/wg0.conf`**: the config isn't mounted at
   the path implied by `BIFROST_INTERFACE`. Mount it read-only there.
+- **`config not readable`**: the file is mounted but bifrost may not read it. This
+  only happens with `cap_drop: [ALL]`, where root can no longer read files of
+  other users; make the file owned by root or readable by others.
+- **`missing NET_ADMIN capability`**: `cap_add: [NET_ADMIN]` is missing.
+- **`BIFROST_PROBE=on needs the NET_RAW capability`**: you use `cap_drop: [ALL]`
+  with the probe enabled; add `NET_RAW` to `cap_add`.
 - **Container is `unhealthy`**: no recent handshake. Check `docker logs bifrost`
   for the data path and recovery attempts; verify the server is reachable and
   (for DDNS) that the hostname resolves.
