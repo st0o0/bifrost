@@ -25,7 +25,7 @@ concurrency:
 jobs:
   source:
     if: github.event_name != 'schedule'
-    uses: st0o0/github-workflows/.github/workflows/security.yml@be70b0a365d517782c381eadab81e00f7385dc5a # v1.2.1
+    uses: st0o0/github-workflows/.github/workflows/security.yml@b61b182d0296deaf47dc61365a87f9bc5ff3bb22 # v1.2.2
     with:
       scan-type: fs
     permissions:
@@ -37,7 +37,7 @@ jobs:
   # covers fixes that arrive upstream (base image, OS packages) without a commit.
   image:
     if: github.event_name != 'pull_request'
-    uses: st0o0/github-workflows/.github/workflows/security.yml@be70b0a365d517782c381eadab81e00f7385dc5a # v1.2.1
+    uses: st0o0/github-workflows/.github/workflows/security.yml@b61b182d0296deaf47dc61365a87f9bc5ff3bb22 # v1.2.2
     permissions:
       contents: read
       security-events: write
